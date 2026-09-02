@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# Runtime logs & config
+logs/
+*.log
+*.log.*
+
+# Local caches & project artifacts
+.thumbs/
+.timeline*.tmp
+.control.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Never accidentally commit large raw footage
+*.mp4
+*.mov
+*.m4v
+*.mkv
+*.webm
