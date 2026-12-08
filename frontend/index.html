@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Timeline Studio — Pair AI Video Editor</title>
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/panels.css" />
+  <link rel="stylesheet" href="/css/timeline.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand"><span class="brand-dot"></span>Timeline Studio</div>
+        <select id="projectSelect" class="project-select" title="Select project folder"></select>
+        <span id="livePill" class="pill live" title="Watches timeline, tasks, messages, and AI activity live">
+          <span class="dot"></span><span id="liveText">PAIR LIVE</span>
+        </span>
+        <span id="saveState" class="pill">Ready</span>
+        <button id="logToggleBtn" class="btn btn-sm" title="Toggle rotating server logging (auto-rotates at 100 MB)">Logs: ON</button>
+        <span id="sizeBadge" class="pill">Calculating…</span>
+      </div>
+      <div class="topbar-right">
+        <select id="globalGradeSelect" class="project-select" title="Global color grade preset"></select>
+        <button id="undoBtn" class="btn btn-sm" disabled>Undo</button>
+        <button id="redoBtn" class="btn btn-sm" disabled>Redo</button>
+        <button id="aspectBtn" class="btn btn-sm">9:16</button>
+        <button id="copyFeedbackBtn" class="btn btn-sm" title="Copy cut list, FX, transitions, tasks & markers">Copy Brief</button>
+        <button id="exportFcpxmlBtn" class="btn btn-sm" title="Export FCPXML for DaVinci Resolve Free / Final Cut Pro">FCPXML</button>
+        <button id="renderBtn" class="btn btn-sm btn-primary" title="Render with FFmpeg xfade transitions, grades, FX & titles">Render MP4</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel">
+        <div class="panel-head">
+          <div class="tabs">
+            <button id="tabClips" class="tab active">Media</button>
+            <button id="tabFx" class="tab">FX &amp; Trans</button>
+            <button id="tabRenders" class="tab">Renders</button>
+          </div>
+          <span id="mediaCount">0</span>
+        </div>
+        <div id="leftBody" class="panel-body"></div>
+      </section>
+
+      <section class="panel monitor-panel">
+        <div class="panel-head">
+          <span id="monitorModeLabel">PROGRAM MONITOR</span>
+          <span id="monitorClipInfo" style="font-family:var(--mono);color:var(--cyan);font-size:10px;">—</span>
+        </div>
+        <div class="monitor-stage">
+          <div id="monitorFrame" class="monitor-frame">
+            <video id="videoA" playsinline preload="auto"></video>
+            <div id="monitorVignette" class="monitor-vignette"></div>
+            <div id="monitorGrain" class="monitor-grain"></div>
+            <div id="monitorFlash" class="monitor-flash"></div>
+            <div id="monitorTitleOverlay" class="monitor-title-overlay"></div>
+            <div class="monitor-hud">
+              <div id="hudClipName" class="hud-badge">No clip</div>
+              <div id="hudSrcTc" class="hud-badge">SRC 00:00.00</div>
+            </div>
+            <div id="monitorEmpty" class="monitor-empty">
+              <div style="font-size:14px;font-weight:650;color:var(--text);">Timeline is empty</div>
+              <div style="max-width:260px;">Click <b>+ V1</b> on clips in Media Bin, drag them onto V1, or let the AI build the draft live while you watch.</div>
+              <button id="autoPopulateBtn" class="btn btn-primary">Place All Clips on Timeline</button>
+            </div>
+          </div>
+        </div>
+        <div class="monitor-controls">
+          <div>
+            <span id="tcCurrent" class="tc">00:00.00</span>
+            <span class="tc-total"> / <span id="tcTotal">00:00.00</span></span>
+          </div>
+          <div class="transport">
+            <button id="prevCutBtn" class="btn btn-icon" title="Previous cut">|◀</button>
+            <button id="stepBackBtn" class="btn btn-icon" title="Back 0.2s (←)">◀</button>
+            <button id="playBtn" class="btn btn-primary" style="min-width:64px;">Play</button>
+            <button id="stepFwdBtn" class="btn btn-icon" title="Forward 0.2s (→)">▶</button>
+            <button id="nextCutBtn" class="btn btn-icon" title="Next cut">▶|</button>
+          </div>
+          <div class="tl-group">
+            <span id="renderStatusBadge" class="pill" style="display:none;"></span>
+            <button id="muteBtn" class="btn btn-sm">Audio On</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div class="tabs">
+            <button id="tabInspector" class="tab active">Inspector</button>
+            <button id="tabPair" class="tab">AI Pair <span id="taskBadge" style="color:var(--cyan);"></span></button>
+          </div>
+          <span id="selectedBadge" style="font-family:var(--mono);color:var(--accent-hi);font-size:10px;">None</span>
+        </div>
+        <div id="rightInspectorView" class="panel-body">
+          <div id="clipInspector"></div>
+          <div class="divider"></div>
+          <div class="field">
+            <label>Timeline Markers (for AI)</label>
+            <div style="display:flex;gap:4px;">
+              <input id="markerInput" type="text" placeholder="Note at current playhead…" />
+              <button id="addMarkerBtn" class="btn btn-sm">+ Pin</button>
+            </div>
+          </div>
+          <div id="markersList"></div>
+          <div class="divider"></div>
+          <div class="field">
+            <label>Overall Edit Direction</label>
+            <textarea id="overallNotes" placeholder="Pacing, vibe, hook, music energy, or shots to feature…"></textarea>
+          </div>
+        </div>
+
+        <div id="rightPairView" class="panel-body" style="display:none;">
+          <div class="pair-status-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">AI Editor Status</span>
+              <span id="aiStatusPill" class="pill live"><span class="dot"></span>IDLE</span>
+            </div>
+            <div id="aiCurrentTask" style="font-size:11.5px;color:var(--text);margin-top:5px;">Ready for your next direction.</div>
+          </div>
+
+          <div class="field">
+            <label>Silent Text Instructions / Chat with AI <span id="pairContextHint" style="color:var(--cyan);font-family:var(--mono);font-weight:500;"></span></label>
+            <textarea id="pairMessageInput" rows="3" placeholder="Type detailed edits, cuts, pacing, transitions, or feedback silently (Cmd/Ctrl+Enter to send)…"></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px;">
+              <label style="display:flex;align-items:center;gap:4px;margin:0;text-transform:none;font-size:10.5px;color:var(--muted);cursor:pointer;">
+                <input id="attachCtxChk" type="checkbox" checked style="accent-color:var(--accent);" />
+                Attach playhead/clip
+              </label>
+              <label style="display:flex;align-items:center;gap:4px;margin:0;text-transform:none;font-size:10.5px;color:var(--muted);cursor:pointer;">
+                <input id="alsoTaskChk" type="checkbox" checked style="accent-color:var(--accent);" />
+                + Task
+              </label>
+              <button id="sendPairMsgBtn" class="btn btn-sm btn-primary">Send Note</button>
+            </div>
+          </div>
+
+          <div id="pairMessagesList" class="pair-messages"></div>
+          <div class="divider"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+            <span style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Assigned Tasks</span>
+            <button id="copyTasksBtn" class="btn btn-sm">Copy Brief</button>
+          </div>
+          <div id="tasksList"></div>
+          <div class="divider"></div>
+          <div style="margin-bottom:5px;font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Live Activity Log</div>
+          <div id="activityLog"></div>
+        </div>
+      </section>
+    </main>
+
+    <section class="timeline-panel">
+      <div class="timeline-toolbar">
+        <div class="tl-group">
+          <button id="splitBtn" class="btn btn-sm" title="Split clip at playhead (S)">Split</button>
+          <button id="addTitleBtn" class="btn btn-sm btn-purple" title="Add text title card on V2 at playhead">+ Title</button>
+          <button id="deleteClipBtn" class="btn btn-sm btn-danger" title="Delete selected item">Remove</button>
+          <button id="saveNowBtn" class="btn btn-sm">Save</button>
+          <button id="clearBtn" class="btn btn-sm">Clear</button>
+          <span id="clipCountLabel" class="pill">0 clips</span>
+        </div>
+        <div class="tl-group">
+          <span style="font-size:10.5px;color:var(--muted);">Zoom</span>
+          <button id="zoomOutBtn" class="btn btn-sm">−</button>
+          <input id="zoomSlider" class="zoom-slider" type="range" min="14" max="160" value="48" />
+          <button id="zoomInBtn" class="btn btn-sm">+</button>
+          <button id="zoomFitBtn" class="btn btn-sm">Fit</button>
+        </div>
+      </div>
+
+      <div class="timeline-body">
+        <div class="track-headers">
+          <div class="th-ruler">TIME</div>
+          <div class="th-row th-m"><span>Notes</span><span class="track-badge">M1</span></div>
+          <div class="th-row th-v2"><span>Titles/FX</span><span class="track-badge">V2</span></div>
+          <div class="th-row th-v1"><span>Video</span><span class="track-badge">V1</span></div>
+          <div class="th-row th-a1"><span>Audio</span><span class="track-badge">A1</span></div>
+        </div>
+        <div id="timelineScroll" class="timeline-scroll">
+          <div id="timelineCanvas" class="timeline-canvas">
+            <div id="ruler" class="ruler"></div>
+            <div id="laneM" class="lane lane-m"></div>
+            <div id="laneV2" class="lane lane-v2"></div>
+            <div id="laneV1" class="lane lane-v1"></div>
+            <div id="laneA1" class="lane lane-a1"></div>
+            <div id="playhead" class="playhead"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
